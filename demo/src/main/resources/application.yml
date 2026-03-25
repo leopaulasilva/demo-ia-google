@@ -1,0 +1,26 @@
+spring:
+  application:
+    name: ia-service
+
+  data:
+    redis:
+      host: ${SPRING_DATA_REDIS_HOST:localhost}
+      port: ${SPRING_DATA_REDIS_PORT:6379}
+google:
+  cloud:
+    credentials:
+      location: file:C:/chave/pure-quasar-491203-u2-785fff0a49c0.json
+resilience4j:
+  circuitbreaker:
+    instances:
+      gemini:
+        slidingWindowSize: 10
+        minimumNumberOfCalls: 5
+        failureRateThreshold: 50
+        waitDurationInOpenState: 20s
+        permittedNumberOfCallsInHalfOpenState: 3
+management:
+  endpoints:
+    web:
+      exposure:
+        include: metrics,prometheus,health

@@ -1,0 +1,219 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>IA Generativa Chat</title>
+    <style>
+        :root {
+            --bg-color: #e9f0f4;
+            --header-bg: #40a9ff; /* Cor baseada na imagem do John Doe */
+            --user-bubble: #ff7875; /* Cor baseada na imagem da Marta Doe */
+            --ai-bubble: #ffffff;
+            --text-color: #333;
+        }
+
+        body {
+            font-family: 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-color);
+            margin: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+        }
+
+        #chat-window {
+            width: 400px; /* Tamanho similar ao mockup */
+            height: 600px;
+            background: #fff;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            border: 2px solid #ddd;
+        }
+
+        /* Cabeçalho Refatorado conforme solicitado */
+        #chat-header {
+            background-color: var(--header-bg);
+            color: white;
+            padding: 15px 20px;
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            border-bottom: 1px solid rgba(0,0,0,0.1);
+        }
+
+        #header-avatar {
+            width: 40px;
+            height: 40px;
+            background-color: rgba(255,255,255,0.3);
+            border-radius: 50%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: bold;
+            font-size: 1.2em;
+        }
+
+        #header-info {
+            display: flex;
+            flex-direction: column;
+        }
+
+        #header-title {
+            font-weight: bold;
+            font-size: 1.1em;
+        }
+
+        #header-status {
+            font-size: 0.8em;
+            opacity: 0.8;
+        }
+
+        /* Área de Chat */
+        #chat-messages {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+            background-color: #f9f9f9;
+        }
+
+        .message {
+            max-width: 75%;
+            padding: 10px 15px;
+            border-radius: 15px;
+            font-size: 0.95em;
+            line-height: 1.4;
+            position: relative;
+        }
+
+        /* Balão do Usuário - Cor Coral */
+        .message.user {
+            align-self: flex-end;
+            background-color: var(--user-bubble);
+            color: white;
+            border-bottom-right-radius: 2px;
+        }
+
+        /* Balão da IA - Branco */
+        .message.ai {
+            align-self: flex-start;
+            background-color: var(--ai-bubble);
+            color: var(--text-color);
+            border-bottom-left-radius: 2px;
+            border: 1px solid #eee;
+        }
+
+        /* Área de Input */
+        #chat-input-area {
+            padding: 15px;
+            background-color: white;
+            border-top: 1px solid #eee;
+            display: flex;
+            gap: 10px;
+        }
+
+        #user-input {
+            flex: 1;
+            padding: 10px 15px;
+            border: 1px solid #ddd;
+            border-radius: 20px;
+            outline: none;
+        }
+
+        #send-btn {
+            background-color: var(--header-bg);
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 20px;
+            cursor: pointer;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+<div id="chat-window">
+    <div id="chat-header">
+        <div id="header-avatar">AI</div>
+        <div id="header-info">
+            <div id="header-title">IA generativa</div>
+            <div id="header-status">Online expert</div>
+        </div>
+    </div>
+
+    <div id="chat-messages">
+        <div class="message ai">Olá! Em que posso ajudar?</div>
+    </div>
+
+    <div id="chat-input-area">
+        <input type="text" id="user-input" placeholder="Your message..." onkeypress="if(event.key === 'Enter') sendMessage()">
+        <button id="send-btn" onclick="sendMessage()">Enviar</button>
+    </div>
+</div>
+
+<script>
+    const chatMessages = document.getElementById('chat-messages');
+    const userInput = document.getElementById('user-input');
+
+    function appendMessage(role, text) {
+        const div = document.createElement('div');
+        div.className = `message ${role}`;
+        div.innerText = text;
+        chatMessages.appendChild(div);
+        chatMessages.scrollTop = chatMessages.scrollHeight;
+        return div;
+    }
+
+    async function sendMessage() {
+        const text = userInput.value.trim();
+        if (!text) return;
+
+        appendMessage('user', text);
+        userInput.value = '';
+
+        // Cria o balão da IA vazio para o streaming
+        let aiMessageDiv = appendMessage('ai', '');
+        let fullContent = "";
+
+        // Ajuste no parsing do stream para remover o "data:"
+        try {
+            const response = await fetch(`/chat/stream?msg=${encodeURIComponent(text)}`);
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+
+                const chunk = decoder.decode(value, { stream: true });
+
+                // Trata o formato SSE (Server-Sent Events)
+                // O navegador recebe "data:Olá mundo\n\n", precisamos apenas do "Olá mundo"
+                const lines = chunk.split('\n');
+                lines.forEach(line => {
+                    if (line.startsWith('data:')) {
+                        // Remove o prefixo "data:" e adiciona o conteúdo
+                        fullContent += line.substring(5);
+                    }
+                });
+
+                // Atualiza o balão da IA
+                aiMessageDiv.innerText = fullContent;
+                chatMessages.scrollTop = chatMessages.scrollHeight;
+            }
+        } catch (error) {
+            aiMessageDiv.innerText = "Erro na conexão.";
+        }
+    }
+</script>
+
+</body>
+</html>
